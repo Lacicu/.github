@@ -8,7 +8,7 @@ on:
         type: string
     outputs:
       success:
-        description: "Result of checking the branch name"
+        description: "1 if the target branch contains the tagged commit, otherwise 0"
         value: ${{ jobs.check.outputs.success }}
 
 jobs:
@@ -26,19 +26,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get Branch Name
-        run: |
-          raw=$(git branch -r --contains ${{ github.ref }})
-          branch=${raw##*/}
-          echo "BRANCH=$branch" >> $GITHUB_ENV
-
-      - name: Check Branch Name
+      - name: Check whether the target branch contains the tagged commit
         id: check
-        run: |
-          if [ "$BRANCH" == "$TARGET_BRANCH" ]; then
-              echo "::set-output name=success::1"
-          else
-              echo "::set-output name=success::0"
-          fi
         env:
           TARGET_BRANCH: ${{ inputs.targetBranch }}
+        run: |
+          target_ref="refs/remotes/origin/$TARGET_BRANCH"
+          if git show-ref --verify --quiet "$target_ref" && git merge-base --is-ancestor "$GITHUB_SHA" "$target_ref"; then
+            echo "success=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "success=0" >> "$GITHUB_OUTPUT"
+          fi
